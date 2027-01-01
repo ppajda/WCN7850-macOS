@@ -86,6 +86,17 @@ static const uint8_t extendedConnectionReplace2672[] = {
     0xbf,0x01,0x00,0x00,0x00,0x90,0x90, 0xe8,0x1f,0x3a,0xd1,0xff,
     0x48,0x8d,0x05,0xf9,0x19,0x64,0x00, 0x4c,0x8b,0x20 };
 static_assert(sizeof(extendedConnectionFind2672) == sizeof(extendedConnectionReplace2672), "patch size");
+// macOS 26.7.4 (25G429), audited from the installed x86_64 bluetoothd (sha256 of the slice
+// 296e2467...6fc9). advertising and scanning are byte-identical to the 26.7.3 set and need no new
+// entry. randomAddress has a new call displacement. extendedConnection is the setter right next to
+// the V2 one (callq 0x10020b037, stack slot -0xa2); the other candidate shaped like the 2672 site
+// (slot -0x8a, setter 0x100224cb7) is the "rssi connection statistics" flag and must not be patched.
+static const uint8_t randomAddressFind2674[] = { 0x83,0xb8,0x34,0x03,0x00,0x00,0x03,0x77,0x2a,0x31,0xff,0xe8,0xe2,0x6a,0xce,0xff };
+static const uint8_t randomAddressReplace2674[] = { 0x83,0xb8,0x34,0x03,0x00,0x00,0x03,0x77,0x2a,0x90,0x90,0x90,0x90,0x90,0x90,0x90 };
+static const uint8_t extendedConnectionFind2674[] = { 0x0f,0xb6,0xbd,0x5e,0xff,0xff,0xff,0xe8,0x6f,0x9d,0xcf,0xff };
+static const uint8_t extendedConnectionReplace2674[] = { 0xbf,0x01,0x00,0x00,0x00,0x90,0x90,0xe8,0x6f,0x9d,0xcf,0xff };
+static_assert(sizeof(randomAddressFind2674) == sizeof(randomAddressReplace2674), "patch size");
+static_assert(sizeof(extendedConnectionFind2674) == sizeof(extendedConnectionReplace2674), "patch size");
 #elif defined(BTLEADV_SEQUOIA)
 // macOS 15.8.3 (24H241); 15.8 (24H23) and 15.8.2 (24H232) match too. The capability queries are "callq *0x7c0(%rcx)" (advertising sets) and
 // "callq *0x848(%rcx)" (extended scanning); the chipset field is at 0x2f8. Each site was matched to
@@ -161,6 +172,8 @@ static const Patch kPatches[] = {
     BTLEADV_PATCH(extendedConnectionFind2673, extendedConnectionReplace2673, false),
     BTLEADV_PATCH(scanningFind2673, scanningReplace2673, true),
     BTLEADV_PATCH(extendedConnectionFind2672, extendedConnectionReplace2672, false),
+    BTLEADV_PATCH(randomAddressFind2674, randomAddressReplace2674, false),
+    BTLEADV_PATCH(extendedConnectionFind2674, extendedConnectionReplace2674, false),
 #endif
 };
 #undef BTLEADV_PATCH
