@@ -8461,7 +8461,6 @@ qwz_dp_link_desc_bank_alloc(struct qwz_softc *sc,
     struct dp_link_desc_bank *desc_bank, int n_link_desc_bank,
     int last_bank_sz)
 {
-	struct qwz_dp *dp = &sc->dp;
 	int i;
 	int ret = 0;
 	int desc_sz = DP_LINK_DESC_ALLOC_SIZE_THRESH;
@@ -8470,11 +8469,26 @@ qwz_dp_link_desc_bank_alloc(struct qwz_softc *sc,
 		if (i == (n_link_desc_bank - 1) && last_bank_sz)
 			desc_sz = last_bank_sz;
 
-		desc_bank[i].mem = qwz_dmamem_alloc(sc->sc_dmat, desc_sz,
-		    PAGE_SIZE);
-		if (!desc_bank[i].mem) {
-			ret = ENOMEM;
-			goto err;
+		/*
+		 * The banks are kept until detach: a 2 MiB physically
+		 * contiguous block below 4 GB is often no longer available
+		 * after a long uptime or sleep (issue #4).
+		 */
+		if (desc_bank[i].mem &&
+		    QWZ_DMA_LEN(desc_bank[i].mem) < (size_t)desc_sz) {
+			qwz_dmamem_free(sc->sc_dmat, desc_bank[i].mem);
+			desc_bank[i].mem = NULL;
+		}
+		if (desc_bank[i].mem) {
+			memset(QWZ_DMA_KVA(desc_bank[i].mem), 0,
+			    QWZ_DMA_LEN(desc_bank[i].mem));
+		} else {
+			desc_bank[i].mem = qwz_dmamem_alloc(sc->sc_dmat,
+			    desc_sz, PAGE_SIZE);
+			if (!desc_bank[i].mem) {
+				ret = ENOMEM;
+				goto err;
+			}
 		}
 
 		desc_bank[i].vaddr = (caddr_t *)(QWZ_DMA_KVA(desc_bank[i].mem));
@@ -8485,8 +8499,7 @@ qwz_dp_link_desc_bank_alloc(struct qwz_softc *sc,
 	return 0;
 
 err:
-	qwz_dp_link_desc_bank_free(sc, dp->link_desc_banks);
-
+	/* The banks already allocated stay for the next attempt. */
 	return ret;
 }
 
@@ -8813,7 +8826,6 @@ qwz_dp_link_desc_setup(struct qwz_softc *sc,
 
 fail_desc_bank_free:
 	qwz_power_down(sc);
-	qwz_dp_link_desc_bank_free(sc, link_desc_banks);
 
 	return ret;
 }
@@ -9364,8 +9376,7 @@ qwz_dp_link_desc_cleanup(struct qwz_softc *sc,
     struct dp_link_desc_bank *desc_bank, uint32_t ring_type,
     struct dp_srng *ring)
 {
-	qwz_dp_link_desc_bank_free(sc, desc_bank);
-
+	/* The banks are not freed here, only in qwz_detach(). */
 	if (ring_type != HAL_RXDMA_MONITOR_DESC) {
 		qwz_dp_srng_cleanup(sc, ring);
 		qwz_dp_scatter_idle_link_desc_cleanup(sc);
@@ -29060,6 +29071,8 @@ qwz_detach(struct qwz_softc *sc)
 		qwz_dmamem_free(sc->sc_dmat, sc->m3_mem);
 		sc->m3_mem = NULL;
 	}
+
+	qwz_dp_link_desc_bank_free(sc, sc->dp.link_desc_banks);
 
 	qwz_free_firmware(sc);
 }
