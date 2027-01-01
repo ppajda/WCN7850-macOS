@@ -7,7 +7,7 @@
 namespace QcaBluetooth {
 static constexpr size_t MaxCommandBytes = 258;
 inline bool supportedBuild(const char *build) {
-    const char *known[] = {"25G332", "25G342", "25G429"};
+    const char *known[] = {"25G332", "25G342", "25G429", "25G450"};
     if (!build) return false;
     for (const char *candidate : known) {
         size_t i = 0;
@@ -18,7 +18,7 @@ inline bool supportedBuild(const char *build) {
 }
 enum class BuildGate { KernelTag, OsBuild, UnsupportedKernel, UnsupportedBuild };
 inline bool verifiedKernel(const char *kernel) {
-    // The signed 25G332/25G342 kernel collections use the first XNU tag, 25G429 (26.7.4) the second.
+    // The signed 25G332/25G342 kernel collections use the first XNU tag, 25G429/25G450 the second.
     // Unlike osversion, the exported version string exists from kernel startup.
     const char *tags[] = {
         "xnu-12377.161.15.701.48~2/RELEASE_X86_64",
